@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: neck-rom-web
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
