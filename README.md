@@ -49,7 +49,7 @@ Other options: `--video file.mp4` (use a video instead of the webcam), `--auto` 
 
 ## Deploying the browser app
 
-The browser version streams the original `neck_rom/ui.py` screens, so its layout and controls match the desktop app. The root Docker setup supports both Render (Blueprint) and Hugging Face Spaces (Docker SDK, port 7860). The top-level `README.md` includes the Space metadata. See [`neck-rom-app/README.md`](neck-rom-app/README.md#6-deploying-the-browser-app) for deployment steps and privacy details.
+The browser app runs MediaPipe inference and the measurement flow locally in a Web Worker, so webcam frames are not uploaded and Render does no per-frame processing. Its Canvas recreates the desktop screen layout and controls. The root Docker setup supports both Render (Blueprint) and Hugging Face Spaces (Docker SDK, port 7860). See [`neck-rom-app/README.md`](neck-rom-app/README.md#6-deploying-the-browser-app) for deployment steps and privacy details.
 
 ### Keys
 

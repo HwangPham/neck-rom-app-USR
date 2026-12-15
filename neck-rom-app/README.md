@@ -144,13 +144,13 @@ The video runs print a results table (with `wait` = seconds until the movement s
 
 ## 6. Deploying the browser app
 
-The desktop OpenCV window cannot run directly inside a browser. The browser service in `web_app.py` captures 640x480 webcam frames, runs the same tracker and flow, then streams binary JPEG frames drawn by the original `neck_rom/ui.py`. Pose inference runs asynchronously like the desktop webcam mode. This reduces upload size, avoids base64 expansion, and keeps the 1280x720 screens, buttons, result tiles, language toggle, and disclaimer from the original UI. Camera frames and measurement results stay in memory and are not saved; closing the page or restarting the host clears them.
+The desktop OpenCV window cannot run directly inside a browser. The browser app uses MediaPipe Tasks Vision in a Web Worker; face/pose inference, angle processing, and the guided flow run locally. Webcam frames never leave the browser. The browser Canvas recreates the desktop app's 1280x720 layout, controls, movement cues, gauges, and result screen. The web server only serves the app, WASM runtime, and model files; it receives no per-frame camera requests. Session results and history remain in page memory and are cleared when the page closes.
 
 ### Render
 
 1. Push the project to a GitHub repository, keeping the top-level `render.yaml`, `Dockerfile`, `.dockerignore`, and the `neck-rom-app/` directory.
 2. In Render, choose **New → Blueprint**, connect the repository, and apply the `neck-rom-web` service from `render.yaml`.
-3. Wait for the Docker build to install dependencies and download the MediaPipe models. Open the Render URL and allow camera access.
+3. Wait for the Docker build to create the browser bundle and download the MediaPipe models. Open the Render URL and allow camera access. The first model load may take several seconds; inference afterwards uses the device's GPU when available and falls back to CPU.
 
 ### Hugging Face Spaces
 
@@ -160,11 +160,21 @@ The root `README.md` already has Docker Space metadata (`sdk: docker`, port `786
 2. Push the same project files to that Space repository, preserving the top-level `Dockerfile` and `neck-rom-app/` folder.
 3. Wait for the Space to build, then open its HTTPS URL and allow camera access.
 
-Spaces is convenient for sharing a public ML demo, but it does not make the original desktop window run in a browser by itself. This Docker web adapter is what keeps the original UI. Render is already configured too; both hosts build the same image and download the MediaPipe models.
+Spaces is convenient for sharing a public ML demo, but it does not make the original desktop window run in a browser by itself. Render is already configured too; both hosts build the same image and download the MediaPipe models.
 
-Both deployments use one Gunicorn worker because live sessions and trackers are in process memory; active sessions are temporary, and free instances may sleep when idle. Remote CPU inference still adds network and processing latency; a larger CPU instance is the next step if the free tier remains slow. Changing between Render and Spaces alone does not guarantee a faster frame rate. HTTPS is required for browser camera access. This is not a medical diagnostic service and should not be used to make treatment decisions.
+The web container installs only Flask and Gunicorn; MediaPipe and OpenCV are not loaded on the server. Inference speed now depends on the viewer's device/browser rather than Render CPU or per-frame network round trips. Free instances can still sleep while idle, and the initial page/model download depends on the network. HTTPS is required for browser camera access. This is not a medical diagnostic service and should not be used to make treatment decisions.
 
-For local development from `neck-rom-app/`, run `python web_app.py` after installing the requirements and downloading the models.
+For local development from `neck-rom-app/`, install the browser build dependencies and bundle the client before starting Flask:
+
+```bash
+npm ci --prefix web_client
+npm run build --prefix web_client
+pip install -r requirements-web.txt
+python download_models.py
+python web_app.py
+```
+
+The desktop app continues to use `requirements.txt`; the Docker deployment uses the smaller `requirements-web.txt`.
 
 ## 7. Project layout
 

@@ -5,23 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#26201c">
   <title>頸部活動度自我檢測</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='dist/main.css') }}">
 </head>
 <body>
   <main class="app-shell">
     <div class="screen-frame">
-      <img id="screen" alt="Neck mobility measurement screen">
+      <canvas id="screen" width="1280" height="720" aria-label="Neck mobility measurement screen"></canvas>
       <div id="camera-overlay" class="camera-overlay">
         <button id="camera-button" type="button">開啟攝影機 / Enable camera</button>
       </div>
     </div>
     <p id="camera-error" role="alert" hidden></p>
     <p class="privacy-note">
-      攝影機影像只用於即時測量，不會儲存。檢測結果只暫存在目前頁面。
+      攝影機影像只在本機即時測量，不會上傳或儲存；檢測結果只暫存在目前頁面。
     </p>
     <video id="camera" autoplay playsinline muted></video>
-    <canvas id="frame-canvas" hidden></canvas>
   </main>
-  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  <script type="module" src="{{ url_for('static', filename='dist/app.js') }}"></script>
 </body>
 </html>

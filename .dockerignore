@@ -1,6 +1,8 @@
 .git
 .venv
 **/.venv
+**/node_modules
+neck-rom-app/static/dist
 **/__pycache__
 **/data
 **/*.task

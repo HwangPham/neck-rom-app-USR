@@ -1,0 +1,15 @@
+{
+  "name": "neck-rom-web-client",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.4.0"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  }
+}
