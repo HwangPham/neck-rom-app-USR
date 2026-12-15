@@ -144,7 +144,7 @@ The video runs print a results table (with `wait` = seconds until the movement s
 
 ## 6. Deploying the browser app
 
-The desktop OpenCV window cannot run directly inside a browser. The browser service in `web_app.py` captures webcam frames, runs the same tracker and flow, then streams frames drawn by the original `neck_rom/ui.py`. The 1280x720 screens, buttons, result tiles, language toggle, and disclaimer therefore use the existing desktop UI rather than a replacement layout. Camera frames and measurement results stay in memory and are not saved; closing the page or restarting the host clears them.
+The desktop OpenCV window cannot run directly inside a browser. The browser service in `web_app.py` captures 640x480 webcam frames, runs the same tracker and flow, then streams binary JPEG frames drawn by the original `neck_rom/ui.py`. Pose inference runs asynchronously like the desktop webcam mode. This reduces upload size, avoids base64 expansion, and keeps the 1280x720 screens, buttons, result tiles, language toggle, and disclaimer from the original UI. Camera frames and measurement results stay in memory and are not saved; closing the page or restarting the host clears them.
 
 ### Render
 
@@ -162,7 +162,7 @@ The root `README.md` already has Docker Space metadata (`sdk: docker`, port `786
 
 Spaces is convenient for sharing a public ML demo, but it does not make the original desktop window run in a browser by itself. This Docker web adapter is what keeps the original UI. Render is already configured too; both hosts build the same image and download the MediaPipe models.
 
-Both deployments use one Gunicorn worker because live sessions and trackers are in process memory; active sessions are temporary, and free instances may sleep when idle. HTTPS is required for browser camera access. This is not a medical diagnostic service and should not be used to make treatment decisions.
+Both deployments use one Gunicorn worker because live sessions and trackers are in process memory; active sessions are temporary, and free instances may sleep when idle. Remote CPU inference still adds network and processing latency; a larger CPU instance is the next step if the free tier remains slow. Changing between Render and Spaces alone does not guarantee a faster frame rate. HTTPS is required for browser camera access. This is not a medical diagnostic service and should not be used to make treatment decisions.
 
 For local development from `neck-rom-app/`, run `python web_app.py` after installing the requirements and downloading the models.
 

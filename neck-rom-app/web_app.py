@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 from io import BytesIO
+import json
 import secrets
 import threading
 import time
@@ -10,7 +11,7 @@ from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 from PIL import Image, UnidentifiedImageError
 
 from neck_rom import ui as U
@@ -132,10 +133,10 @@ def _speech_key(session: WebSession) -> str | None:
     return None
 
 
-def _response(session: WebSession) -> dict:
+def _response(session: WebSession, session_id: str | None = None) -> Response:
     canvas = _render_original_ui(session)
     ok, encoded = cv2.imencode(
-        ".jpg", canvas, [cv2.IMWRITE_JPEG_QUALITY, 88])
+        ".jpg", canvas, [cv2.IMWRITE_JPEG_QUALITY, 84])
     if not ok:
         raise RuntimeError("Could not encode the rendered app screen")
     speech_key = _speech_key(session) if session.ui.sound_on else None
@@ -146,11 +147,14 @@ def _response(session: WebSession) -> dict:
         "face_found": bool(session.measurement and session.measurement.face_found),
         "speech": session.translator(speech_key) if speech_key else "",
     }
-    image = base64.b64encode(encoded).decode("ascii")
-    return {
-        "state": state,
-        "screen": f"data:image/jpeg;base64,{image}",
-    }
+    if session_id:
+        state["session_id"] = session_id
+    response = Response(encoded.tobytes(), mimetype="image/jpeg")
+    response.headers["X-App-State"] = base64.b64encode(
+        json.dumps(state, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).decode("ascii")
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def _remember_completed_flow(session: WebSession) -> None:
@@ -221,14 +225,12 @@ def create_session():
         with session.lock:
             session.close()
 
-    session = WebSession(lang=lang, tracker=Tracker(pose_async=False, infer_width=640))
+    session = WebSession(lang=lang, tracker=Tracker(pose_async=True, infer_width=640))
     session_id = secrets.token_urlsafe(24)
     with SESSIONS_LOCK:
         SESSIONS[session_id] = session
     with session.lock:
-        payload = _response(session)
-        payload["state"]["session_id"] = session_id
-        return jsonify(payload)
+        return _response(session, session_id)
 
 
 @app.delete("/api/session/<session_id>")
@@ -279,7 +281,7 @@ def action(session_id: str):
             session.screen = "live"
         elif command != "noop":
             _run_command(session, command, session.elapsed())
-        return jsonify(_response(session))
+        return _response(session)
 
 
 @app.post("/api/session/<session_id>/frame")
@@ -312,7 +314,7 @@ def frame(session_id: str):
         session.measurement = session.tracker.process(image, int(now * 1000))
         session.sample = session.flow.update(session.measurement, now)
         _remember_completed_flow(session)
-        return jsonify(_response(session))
+        return _response(session)
 
 
 @app.errorhandler(413)

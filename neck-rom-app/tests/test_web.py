@@ -1,9 +1,17 @@
+import base64
+import json
+
 import cv2
 import numpy as np
 import pytest
 
 import web_app
 from neck_rom.tracker import Measurement
+
+
+def response_state(response):
+    encoded = response.headers["X-App-State"]
+    return json.loads(base64.b64decode(encoded))
 
 
 class FakeTracker:
@@ -48,9 +56,9 @@ def test_frame_endpoint_updates_flow_and_action_starts_calibration(web_session):
         content_type="image/jpeg",
     )
     assert response.status_code == 200
-    assert response.json["state"]["phase"] == "home"
-    assert response.json["state"]["face_found"] is False
-    assert response.json["screen"].startswith("data:image/jpeg;base64,")
+    assert response.mimetype == "image/jpeg"
+    assert response_state(response)["phase"] == "home"
+    assert response_state(response)["face_found"] is False
 
     _, x0, y0, x1, y1 = next(button for button in session.ui.buttons if button[0] == "start")
     response = client.post(
@@ -58,7 +66,7 @@ def test_frame_endpoint_updates_flow_and_action_starts_calibration(web_session):
         json={"command": "click", "x": (x0 + x1) // 2, "y": (y0 + y1) // 2},
     )
     assert response.status_code == 200
-    assert response.json["state"]["phase"] == "calib_prep"
+    assert response_state(response)["phase"] == "calib_prep"
     assert tracker.closed is False
 
 

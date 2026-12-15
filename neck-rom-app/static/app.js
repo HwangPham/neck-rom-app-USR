@@ -16,11 +16,22 @@ let lastSpeech = "";
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function requestJson(url, options = {}) {
+async function requestScreen(url, options = {}) {
   const response = await fetch(url, options);
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
-  return data;
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    if (response.headers.get("content-type")?.includes("application/json")) {
+      message = (await response.json()).error || message;
+    }
+    throw new Error(message);
+  }
+  const stateHeader = response.headers.get("X-App-State");
+  if (!stateHeader) throw new Error("The server returned no screen state.");
+  const stateBytes = Uint8Array.from(atob(stateHeader), (char) => char.charCodeAt(0));
+  return {
+    state: JSON.parse(new TextDecoder().decode(stateBytes)),
+    image: await response.blob()
+  };
 }
 
 function showError(message) {
@@ -30,7 +41,13 @@ function showError(message) {
 
 function render(payload) {
   latestState = payload.state;
-  screen.src = payload.screen;
+  const previousUrl = screen.src;
+  const nextUrl = URL.createObjectURL(payload.image);
+  screen.onload = () => {
+    if (previousUrl.startsWith("blob:")) URL.revokeObjectURL(previousUrl);
+    screen.onload = null;
+  };
+  screen.src = nextUrl;
   document.documentElement.lang = payload.state.lang;
   if (!payload.state.sound_on && "speechSynthesis" in window) {
     window.speechSynthesis.cancel();
@@ -52,7 +69,11 @@ async function enableCamera() {
   try {
     cameraStream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }
+      video: {
+        facingMode: "user",
+        width: { ideal: 640, max: 640 },
+        height: { ideal: 480, max: 480 }
+      }
     });
     camera.srcObject = cameraStream;
     await camera.play();
@@ -62,7 +83,7 @@ async function enableCamera() {
 
     frameCanvas.width = camera.videoWidth;
     frameCanvas.height = camera.videoHeight;
-    const created = await requestJson("/api/session", {
+    const created = await requestScreen("/api/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ lang: "zh" })
@@ -93,9 +114,9 @@ async function pumpFrames() {
     frameBusy = true;
     try {
       context.drawImage(camera, 0, 0, frameCanvas.width, frameCanvas.height);
-      const jpeg = await new Promise((resolve) => frameCanvas.toBlob(resolve, "image/jpeg", 0.76));
+      const jpeg = await new Promise((resolve) => frameCanvas.toBlob(resolve, "image/jpeg", 0.68));
       if (!jpeg) throw new Error("Could not capture a camera frame.");
-      const payload = await requestJson(`/api/session/${sessionId}/frame`, {
+      const payload = await requestScreen(`/api/session/${sessionId}/frame`, {
         method: "POST",
         headers: { "Content-Type": "image/jpeg" },
         body: jpeg
@@ -107,7 +128,7 @@ async function pumpFrames() {
     } finally {
       frameBusy = false;
     }
-    if (running) await delay(55);
+    if (running) await delay(20);
   }
 }
 
@@ -116,7 +137,7 @@ async function sendAction(command, coordinates = {}) {
   actionBusy = true;
   try {
     while (frameBusy) await delay(20);
-    const payload = await requestJson(`/api/session/${sessionId}/action`, {
+    const payload = await requestScreen(`/api/session/${sessionId}/action`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ command, ...coordinates })
