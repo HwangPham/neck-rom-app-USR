@@ -145,27 +145,123 @@ export class Renderer {
   drawArrow(key, t) {
     const dirs = { flexion: "down", extension: "up", tilt_left: "ccw", tilt_right: "cw", rot_left: "left", rot_right: "right" };
     const dir = dirs[key], side = dir === "left" ? "left" : "right";
-    const x = side === "left" ? 52 : W - 268, y = 232, cx = x + 108, cy = y + 108;
-    this.panel(x, y, 216, 216, 0.55, C.black, 22);
-    const c = this.ctx, pulse = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(2 * Math.PI * 1.2 * t));
-    c.strokeStyle = C.yellow; c.fillStyle = C.yellow; c.globalAlpha = pulse; c.lineWidth = 16; c.lineCap = "round";
-    if (dir === "left" || dir === "right") {
-      const d = dir === "left" ? -1 : 1;
-      c.beginPath(); c.moveTo(cx - d * 45, cy); c.lineTo(cx + d * 70, cy); c.stroke();
-      this.arrowHead(cx + d * 80, cy, d, 0);
-    } else if (dir === "up" || dir === "down") {
-      const d = dir === "up" ? -1 : 1;
-      c.beginPath(); c.moveTo(cx, cy - d * 45); c.lineTo(cx, cy + d * 70); c.stroke();
-      this.arrowHead(cx, cy + d * 80, 0, d);
-    } else {
-      c.fillStyle = C.light; c.beginPath(); c.arc(cx, cy + 15, 30, 0, 2 * Math.PI); c.fill();
-      c.strokeStyle = C.yellow; c.lineWidth = 12; c.beginPath();
-      const start = dir === "ccw" ? 205 : 245, end = dir === "ccw" ? 295 : 335;
-      c.arc(cx, cy + 15, 66, start * Math.PI / 180, end * Math.PI / 180); c.stroke();
+    const x = side === "left" ? 38 : W - 296, y = 212, cx = x + 129, cy = y + 116;
+    this.panel(x, y, 258, 256, 0.78, C.black, 22);
+    const c = this.ctx, pulse = 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(2 * Math.PI * 1.2 * t));
+    c.save();
+    c.globalAlpha = pulse;
+    c.strokeStyle = C.yellow;
+    c.fillStyle = C.yellow;
+    c.lineWidth = 11;
+    c.lineCap = "round";
+
+    if (dir === "up" || dir === "down") {
+      this.drawGuideSideProfile(cx, cy);
+      const d = dir === "up" ? -1 : 1, ax = cx + 70;
+      c.beginPath();
+      c.moveTo(ax, cy - d * 52);
+      c.lineTo(ax, cy + d * 42);
+      c.stroke();
+      this.arrowHead(ax, cy + d * 54, 0, d);
+    } else if (dir === "ccw" || dir === "cw") {
+      const tilt = dir === "ccw" ? -0.3 : 0.3;
+      this.drawGuideFront(cx, cy, tilt);
+      const d = dir === "ccw" ? -1 : 1;
+      const start = d < 0 ? 205 : 335, end = d < 0 ? 275 : 265;
+      c.beginPath();
+      c.arc(cx, cy - 9, 76, start * Math.PI / 180, end * Math.PI / 180, d > 0);
+      c.stroke();
       const a = end * Math.PI / 180;
-      this.arrowHead(cx + 66 * Math.cos(a), cy + 15 + 66 * Math.sin(a), Math.cos(a + Math.PI / 2), Math.sin(a + Math.PI / 2));
+      const tangent = (d > 0 ? -1 : 1) * (a + Math.PI / 2);
+      this.arrowHead(cx + 76 * Math.cos(a), cy - 9 + 76 * Math.sin(a),
+        Math.cos(tangent), Math.sin(tangent));
+    } else {
+      this.drawGuideFront(cx, cy, 0, dir === "left" ? -1 : 1);
+      const d = dir === "left" ? -1 : 1;
+      const start = d < 0 ? 225 : 315, end = d < 0 ? 135 : 45;
+      c.beginPath();
+      c.arc(cx, cy - 10, 78, start * Math.PI / 180, end * Math.PI / 180, d < 0);
+      c.stroke();
+      const a = end * Math.PI / 180;
+      const tangent = (d < 0 ? -1 : 1) * (a + Math.PI / 2);
+      this.arrowHead(cx + 78 * Math.cos(a), cy - 10 + 78 * Math.sin(a),
+        Math.cos(tangent), Math.sin(tangent));
     }
-    c.globalAlpha = 1; c.lineCap = "butt";
+    c.restore();
+  }
+
+  drawGuideSideProfile(cx, cy) {
+    const c = this.ctx;
+    c.save();
+    c.strokeStyle = C.light;
+    c.lineWidth = 7;
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.beginPath();
+    c.moveTo(cx - 2, cy + 48);
+    c.lineTo(cx - 1, cy + 88);
+    c.quadraticCurveTo(cx - 2, cy + 96, cx - 19, cy + 99);
+    c.moveTo(cx - 1, cy + 75);
+    c.quadraticCurveTo(cx - 44, cy + 78, cx - 66, cy + 102);
+    c.moveTo(cx - 1, cy + 75);
+    c.quadraticCurveTo(cx + 42, cy + 78, cx + 64, cy + 102);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(cx - 1, cy + 44);
+    c.bezierCurveTo(cx - 28, cy + 38, cx - 37, cy + 11, cx - 30, cy - 18);
+    c.bezierCurveTo(cx - 25, cy - 48, cx - 1, cy - 61, cx + 22, cy - 47);
+    c.lineTo(cx + 34, cy - 31);
+    c.lineTo(cx + 52, cy - 24);
+    c.lineTo(cx + 35, cy - 15);
+    c.quadraticCurveTo(cx + 36, cy + 7, cx + 21, cy + 28);
+    c.quadraticCurveTo(cx + 14, cy + 40, cx + 18, cy + 48);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(cx + 39, cy - 27);
+    c.lineTo(cx + 30, cy - 29);
+    c.stroke();
+    c.restore();
+  }
+
+  drawGuideFront(cx, cy, tilt = 0, turn = 0) {
+    const c = this.ctx;
+    c.save();
+    c.strokeStyle = C.light;
+    c.lineWidth = 7;
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.beginPath();
+    c.moveTo(cx - 1, cy + 45);
+    c.lineTo(cx - 1, cy + 87);
+    c.quadraticCurveTo(cx - 2, cy + 95, cx - 19, cy + 99);
+    c.moveTo(cx - 1, cy + 75);
+    c.quadraticCurveTo(cx - 44, cy + 78, cx - 66, cy + 102);
+    c.moveTo(cx - 1, cy + 75);
+    c.quadraticCurveTo(cx + 42, cy + 78, cx + 64, cy + 102);
+    c.stroke();
+    c.translate(cx, cy - 14);
+    c.rotate(tilt);
+    c.beginPath();
+    c.ellipse(0, 0, 39, 51, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.beginPath();
+    c.ellipse(-40, 0, 5, 11, 0, 0, Math.PI * 2);
+    c.ellipse(40, 0, 5, 11, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.beginPath();
+    const eyeShift = turn * 7;
+    c.arc(-16 + eyeShift, -9, 3, 0, Math.PI * 2);
+    c.arc(16 + eyeShift, -9, 3, 0, Math.PI * 2);
+    c.fillStyle = C.light;
+    c.fill();
+    c.beginPath();
+    c.moveTo(turn * 5, -4);
+    c.lineTo(turn * 12, 9);
+    c.lineTo(turn * 3, 11);
+    c.moveTo(-10, 24);
+    c.quadraticCurveTo(0, 29, 10, 24);
+    c.stroke();
+    c.restore();
   }
 
   arrowHead(x, y, dx, dy) {
