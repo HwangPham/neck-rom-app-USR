@@ -243,10 +243,12 @@ export class Renderer {
     } else {
       c.fillStyle = C.light; c.beginPath(); c.arc(cx, cy + 15, 30, 0, 2 * Math.PI); c.fill();
       c.strokeStyle = C.yellow; c.lineWidth = 12; c.beginPath();
-      const start = dir === "ccw" ? 205 : 245, end = dir === "ccw" ? 295 : 335;
-      c.arc(cx, cy + 15, 66, start * Math.PI / 180, end * Math.PI / 180); c.stroke();
+      const start = dir === "ccw" ? 295 : 245, end = dir === "ccw" ? 205 : 335;
+      c.arc(cx, cy + 15, 66, start * Math.PI / 180, end * Math.PI / 180, dir === "ccw"); c.stroke();
       const a = end * Math.PI / 180;
-      this.arrowHead(cx + 66 * Math.cos(a), cy + 15 + 66 * Math.sin(a), Math.cos(a + Math.PI / 2), Math.sin(a + Math.PI / 2));
+      const dx = dir === "ccw" ? Math.sin(a) : -Math.sin(a);
+      const dy = dir === "ccw" ? -Math.cos(a) : Math.cos(a);
+      this.arrowHead(cx + 66 * Math.cos(a) + 22 * dx, cy + 15 + 66 * Math.sin(a) + 22 * dy, dx, dy);
     }
     c.globalAlpha = 1; c.lineCap = "butt";
   }
