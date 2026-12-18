@@ -22,6 +22,19 @@ let fallbackTimer;
 let sessionRecorded = false;
 let history = [];
 
+function syncCanvasLayout() {
+  const portraitMobile = window.matchMedia("(max-width: 700px) and (orientation: portrait)").matches;
+  const width = portraitMobile ? 720 : 1280;
+  const height = portraitMobile ? 1280 : 720;
+  if (canvas.width === width && canvas.height === height) return false;
+  canvas.width = width;
+  canvas.height = height;
+  if (renderer) renderer.ctx = canvas.getContext("2d", { alpha: false });
+  return true;
+}
+
+syncCanvasLayout();
+
 function tr(key, params = {}) {
   const text = strings[state.lang]?.[key] || strings.en?.[key] || key;
   return text.replace(/\{([^}]+)\}/g, (_match, name) => String(params[name] ?? `{${name}}`));
@@ -193,6 +206,8 @@ async function enableCamera() {
   cameraButton.disabled = true;
   state.ready = false;
   try {
+    syncCanvasLayout();
+    const portraitMobile = window.matchMedia("(max-width: 700px) and (orientation: portrait)").matches;
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error("Camera access requires HTTPS and a supported browser.");
     }
@@ -200,7 +215,9 @@ async function enableCamera() {
       fetch("/api/config"),
       cameraStream ? Promise.resolve() : navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: "user", width: { ideal: 640, max: 640 }, height: { ideal: 480, max: 480 } },
+        video: portraitMobile
+          ? { facingMode: "user", width: { ideal: 480, max: 640 }, height: { ideal: 640, max: 640 } }
+          : { facingMode: "user", width: { ideal: 640, max: 640 }, height: { ideal: 480, max: 480 } },
       }).then((stream) => {
         cameraStream = stream;
         camera.srcObject = stream;
@@ -255,6 +272,8 @@ canvas.addEventListener("click", (event) => {
   else if (id) handleCommand(id);
   else if (state.screen === "history") handleCommand("back");
 });
+
+window.addEventListener("resize", syncCanvasLayout);
 
 document.addEventListener("keydown", (event) => {
   if (event.repeat) return;

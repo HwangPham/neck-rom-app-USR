@@ -95,6 +95,33 @@ export class Renderer {
     }
   }
 
+  drawVideoMobile(flow) {
+    const c = this.ctx, videoHeight = 850;
+    c.fillStyle = C.bg;
+    c.fillRect(0, 0, 720, 1280);
+    if (this.video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !this.video.videoWidth) return;
+    const scale = Math.min(720 / this.video.videoWidth, videoHeight / this.video.videoHeight);
+    const vw = this.video.videoWidth * scale, vh = this.video.videoHeight * scale;
+    const x = (720 - vw) / 2, y = (videoHeight - vh) / 2;
+    c.save();
+    c.beginPath(); c.rect(0, 0, 720, videoHeight); c.clip();
+    c.translate(x + vw, 0);
+    c.scale(-1, 1);
+    c.drawImage(this.video, 0, y, vw, vh);
+    c.restore();
+    const shoulders = flow.phase === "measure" && flow.movement?.compAxis
+      ? this.measurement?.shouldersPx : null;
+    if (shoulders) {
+      const warn = flow.recorder?.trunkNow > 10;
+      c.strokeStyle = warn ? C.red : C.green;
+      c.fillStyle = c.strokeStyle;
+      c.lineWidth = warn ? 8 : 4;
+      const pts = shoulders.map(([sx, sy]) => [x + vw - sx * scale, y + sy * scale]);
+      c.beginPath(); c.moveTo(...pts[0]); c.lineTo(...pts[1]); c.stroke();
+      for (const [px, py] of pts) { c.beginPath(); c.arc(px, py, warn ? 9 : 7, 0, Math.PI * 2); c.fill(); }
+    }
+  }
+
   drawTop(flow, state) {
     const c = this.ctx, tr = this.tr, moving = ["prep", "measure", "return"].includes(flow.phase);
     this.panel(0, 0, W, 76, 0.62);
@@ -131,6 +158,59 @@ export class Renderer {
     this.text(this.tr("disclaimer"), W / 2, 698, 24, C.yellow, "center", "middle");
   }
 
+  drawTopMobile(flow, state) {
+    const c = this.ctx, tr = this.tr, moving = ["prep", "measure", "return"].includes(flow.phase);
+    this.panel(0, 0, 720, 150, 0.68);
+    this.buttons = [];
+    const specs = [];
+    if (moving) specs.push(["skip", tr("btn_skip"), C.dim], ["next", tr("btn_next"), C.go]);
+    else if (flow.phase === "calib_prep") specs.push(["next", tr("btn_next"), C.go]);
+    if (state.soundVisible) specs.push(["sound", state.soundOn ? "♪" : "×", state.soundOn ? C.btn : C.dim]);
+    specs.push(["lang", tr("btn_lang"), C.btn]);
+    let right = 708;
+    for (const [id, label, fill] of specs.reverse()) {
+      const width = id === "lang" || id === "sound" ? 100 : 102;
+      this.button(id, right - width, 4, width, 100, label, fill, 28);
+      right -= width + 8;
+    }
+    const title = moving && flow.movement
+      ? tr(`${flow.movement.key}_s`) : tr("app_title");
+    this.text(title, 24, 132, 24, C.white, "left", "middle", true);
+  }
+
+  mobileMessage(main, sub = null, options = {}) {
+    const c = this.ctx, maxWidth = 664, mainSize = options.size ?? 37, subSize = 27;
+    c.font = `700 ${mainSize}px "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif`;
+    const mainLines = wrapText(c, main, maxWidth);
+    c.font = `${subSize}px "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif`;
+    const subLines = sub ? wrapText(c, sub, maxWidth) : [];
+    const mainLineH = Math.round(mainSize * 1.2), subLineH = Math.round(subSize * 1.25);
+    const total = mainLines.length * mainLineH + (subLines.length ? 8 + subLines.length * subLineH : 0);
+    let y = options.y ?? 1085;
+    if (options.center !== false) y -= total / 2;
+    mainLines.forEach((line, i) => this.text(line, 360, y + mainLineH * (i + 0.5),
+      mainSize, options.color ?? C.white, "center", "middle", true));
+    subLines.forEach((line, i) => this.text(line, 360,
+      y + mainLineH * mainLines.length + 8 + subLineH * (i + 0.5),
+      subSize, options.subColor ?? C.light, "center", "middle"));
+  }
+
+  drawMobileDisclaimer() {
+    const c = this.ctx, text = this.tr("disclaimer");
+    this.panel(0, 1236, 720, 44, 0.9);
+    c.font = `15px "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif`;
+    const lines = wrapText(c, text, 688).slice(0, 2);
+    lines.forEach((line, i) => this.text(line, 360, 1248 + i * 17, 15, C.yellow, "center", "middle"));
+  }
+
+  drawMobileGauge(value, color, progress = null, caption = null) {
+    const c = this.ctx, x = 132, y = 1104, w = 456;
+    this.text(`${caption ? `${caption} ` : ""}${value}`, 360, y - 22, 38, color, "center", "middle", true);
+    if (progress === null) return;
+    c.fillStyle = C.track; roundedRect(c, x, y + 5, w, 12, 6); c.fill();
+    c.fillStyle = color; roundedRect(c, x, y + 5, w * Math.min(1, progress), 12, 6); c.fill();
+  }
+
   drawGauge(side, value, color, ring = null, caption = null) {
     const c = this.ctx, cx = side === "left" ? 160 : W - 160, cy = 340, radius = 108;
     c.globalAlpha = 0.64; c.fillStyle = C.black; c.beginPath(); c.arc(cx, cy, radius, 0, 2 * Math.PI); c.fill(); c.globalAlpha = 1;
@@ -145,123 +225,30 @@ export class Renderer {
   drawArrow(key, t) {
     const dirs = { flexion: "down", extension: "up", tilt_left: "ccw", tilt_right: "cw", rot_left: "left", rot_right: "right" };
     const dir = dirs[key], side = dir === "left" ? "left" : "right";
-    const x = side === "left" ? 38 : W - 296, y = 212, cx = x + 129, cy = y + 116;
-    this.panel(x, y, 258, 256, 0.78, C.black, 22);
-    const c = this.ctx, pulse = 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(2 * Math.PI * 1.2 * t));
-    c.save();
-    c.globalAlpha = pulse;
-    c.strokeStyle = C.yellow;
-    c.fillStyle = C.yellow;
-    c.lineWidth = 11;
-    c.lineCap = "round";
-
-    if (dir === "up" || dir === "down") {
-      this.drawGuideSideProfile(cx, cy);
-      const d = dir === "up" ? -1 : 1, ax = cx + 70;
-      c.beginPath();
-      c.moveTo(ax, cy - d * 52);
-      c.lineTo(ax, cy + d * 42);
-      c.stroke();
-      this.arrowHead(ax, cy + d * 54, 0, d);
-    } else if (dir === "ccw" || dir === "cw") {
-      const tilt = dir === "ccw" ? -0.3 : 0.3;
-      this.drawGuideFront(cx, cy, tilt);
-      const d = dir === "ccw" ? -1 : 1;
-      const start = d < 0 ? 205 : 335, end = d < 0 ? 275 : 265;
-      c.beginPath();
-      c.arc(cx, cy - 9, 76, start * Math.PI / 180, end * Math.PI / 180, d > 0);
-      c.stroke();
-      const a = end * Math.PI / 180;
-      const tangent = (d > 0 ? -1 : 1) * (a + Math.PI / 2);
-      this.arrowHead(cx + 76 * Math.cos(a), cy - 9 + 76 * Math.sin(a),
-        Math.cos(tangent), Math.sin(tangent));
-    } else {
-      this.drawGuideFront(cx, cy, 0, dir === "left" ? -1 : 1);
+    const mobile = this.canvas.height > this.canvas.width;
+    const x0 = mobile ? 252 : side === "left" ? 52 : W - 268;
+    const x1 = x0 + 216, y0 = mobile ? 850 : 232, y1 = y0 + 216;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    this.panel(x0, y0, x1 - x0, y1 - y0, 0.55, C.black, 22);
+    const c = this.ctx, pulse = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(2 * Math.PI * 1.2 * t));
+    c.strokeStyle = C.yellow; c.fillStyle = C.yellow; c.globalAlpha = pulse; c.lineWidth = 16; c.lineCap = "round";
+    if (dir === "left" || dir === "right") {
       const d = dir === "left" ? -1 : 1;
-      const start = d < 0 ? 225 : 315, end = d < 0 ? 135 : 45;
-      c.beginPath();
-      c.arc(cx, cy - 10, 78, start * Math.PI / 180, end * Math.PI / 180, d < 0);
-      c.stroke();
+      c.beginPath(); c.moveTo(cx - d * 45, cy); c.lineTo(cx + d * 70, cy); c.stroke();
+      this.arrowHead(cx + d * 80, cy, d, 0);
+    } else if (dir === "up" || dir === "down") {
+      const d = dir === "up" ? -1 : 1;
+      c.beginPath(); c.moveTo(cx, cy - d * 45); c.lineTo(cx, cy + d * 70); c.stroke();
+      this.arrowHead(cx, cy + d * 80, 0, d);
+    } else {
+      c.fillStyle = C.light; c.beginPath(); c.arc(cx, cy + 15, 30, 0, 2 * Math.PI); c.fill();
+      c.strokeStyle = C.yellow; c.lineWidth = 12; c.beginPath();
+      const start = dir === "ccw" ? 205 : 245, end = dir === "ccw" ? 295 : 335;
+      c.arc(cx, cy + 15, 66, start * Math.PI / 180, end * Math.PI / 180); c.stroke();
       const a = end * Math.PI / 180;
-      const tangent = (d < 0 ? -1 : 1) * (a + Math.PI / 2);
-      this.arrowHead(cx + 78 * Math.cos(a), cy - 10 + 78 * Math.sin(a),
-        Math.cos(tangent), Math.sin(tangent));
+      this.arrowHead(cx + 66 * Math.cos(a), cy + 15 + 66 * Math.sin(a), Math.cos(a + Math.PI / 2), Math.sin(a + Math.PI / 2));
     }
-    c.restore();
-  }
-
-  drawGuideSideProfile(cx, cy) {
-    const c = this.ctx;
-    c.save();
-    c.strokeStyle = C.light;
-    c.lineWidth = 7;
-    c.lineCap = "round";
-    c.lineJoin = "round";
-    c.beginPath();
-    c.moveTo(cx - 2, cy + 48);
-    c.lineTo(cx - 1, cy + 88);
-    c.quadraticCurveTo(cx - 2, cy + 96, cx - 19, cy + 99);
-    c.moveTo(cx - 1, cy + 75);
-    c.quadraticCurveTo(cx - 44, cy + 78, cx - 66, cy + 102);
-    c.moveTo(cx - 1, cy + 75);
-    c.quadraticCurveTo(cx + 42, cy + 78, cx + 64, cy + 102);
-    c.stroke();
-    c.beginPath();
-    c.moveTo(cx - 1, cy + 44);
-    c.bezierCurveTo(cx - 28, cy + 38, cx - 37, cy + 11, cx - 30, cy - 18);
-    c.bezierCurveTo(cx - 25, cy - 48, cx - 1, cy - 61, cx + 22, cy - 47);
-    c.lineTo(cx + 34, cy - 31);
-    c.lineTo(cx + 52, cy - 24);
-    c.lineTo(cx + 35, cy - 15);
-    c.quadraticCurveTo(cx + 36, cy + 7, cx + 21, cy + 28);
-    c.quadraticCurveTo(cx + 14, cy + 40, cx + 18, cy + 48);
-    c.stroke();
-    c.beginPath();
-    c.moveTo(cx + 39, cy - 27);
-    c.lineTo(cx + 30, cy - 29);
-    c.stroke();
-    c.restore();
-  }
-
-  drawGuideFront(cx, cy, tilt = 0, turn = 0) {
-    const c = this.ctx;
-    c.save();
-    c.strokeStyle = C.light;
-    c.lineWidth = 7;
-    c.lineCap = "round";
-    c.lineJoin = "round";
-    c.beginPath();
-    c.moveTo(cx - 1, cy + 45);
-    c.lineTo(cx - 1, cy + 87);
-    c.quadraticCurveTo(cx - 2, cy + 95, cx - 19, cy + 99);
-    c.moveTo(cx - 1, cy + 75);
-    c.quadraticCurveTo(cx - 44, cy + 78, cx - 66, cy + 102);
-    c.moveTo(cx - 1, cy + 75);
-    c.quadraticCurveTo(cx + 42, cy + 78, cx + 64, cy + 102);
-    c.stroke();
-    c.translate(cx, cy - 14);
-    c.rotate(tilt);
-    c.beginPath();
-    c.ellipse(0, 0, 39, 51, 0, 0, Math.PI * 2);
-    c.stroke();
-    c.beginPath();
-    c.ellipse(-40, 0, 5, 11, 0, 0, Math.PI * 2);
-    c.ellipse(40, 0, 5, 11, 0, 0, Math.PI * 2);
-    c.stroke();
-    c.beginPath();
-    const eyeShift = turn * 7;
-    c.arc(-16 + eyeShift, -9, 3, 0, Math.PI * 2);
-    c.arc(16 + eyeShift, -9, 3, 0, Math.PI * 2);
-    c.fillStyle = C.light;
-    c.fill();
-    c.beginPath();
-    c.moveTo(turn * 5, -4);
-    c.lineTo(turn * 12, 9);
-    c.lineTo(turn * 3, 11);
-    c.moveTo(-10, 24);
-    c.quadraticCurveTo(0, 29, 10, 24);
-    c.stroke();
-    c.restore();
+    c.globalAlpha = 1; c.lineCap = "butt";
   }
 
   arrowHead(x, y, dx, dy) {
@@ -447,8 +434,156 @@ export class Renderer {
     this.drawDisclaimer();
   }
 
+  renderLiveMobile(flow, state, t) {
+    const c = this.ctx, tr = this.tr, sample = this.sample;
+    const bad = sample && !sample.valid && sample.reason;
+    const hint = sample?.valid ? sample.hint : null;
+    this.drawVideoMobile(flow);
+    this.drawTopMobile(flow, state);
+    this.panel(10, 838, 700, 390, 0.92, C.black, 20);
+
+    if (flow.phase === "home") {
+      const face = this.measurement?.faceFound, shoulders = !!this.measurement?.trunk;
+      this.panel(22, 858, 326, 46, 0.68, C.black, 20);
+      this.text(`${face ? "●" : "○"} ${tr("chip_face")}`, 42, 881, 22,
+        face ? C.green : C.grey, "left", "middle");
+      this.panel(364, 858, 326, 46, 0.68, C.black, 20);
+      this.text(`${shoulders ? "●" : "○"} ${tr("chip_shoulders")}`, 384, 881, 22,
+        shoulders ? C.green : C.grey, "left", "middle");
+      this.mobileMessage(tr("home_hint"), tr("home_sub"), { y: 936 });
+      this.button("start", 40, 984, 640, 100, tr("btn_start"), C.go, 42);
+      this.button("history", 40, 1092, 640, 100, tr("btn_history"), C.btn, 28);
+    } else if (flow.phase === "calib_prep") {
+      const dur = flow.duration(), remaining = Math.max(0, dur - flow.elapsed(t));
+      this.mobileMessage(tr("calib_prep"), flow.message ? tr(flow.message) : null,
+        { y: 936, subColor: C.yellow });
+      this.drawMobileGauge(String(Math.max(1, Math.ceil(remaining - 1e-6))), C.white,
+        remaining / dur);
+    } else if (flow.phase === "calib") {
+      const progress = Math.min(1, flow.elapsed(t) / flow.duration());
+      this.mobileMessage(tr("calib"), null, { y: 930 });
+      this.drawMobileGauge("", C.white, progress);
+    } else if (flow.phase === "prep" && flow.movement) {
+      this.drawArrow(flow.movement.key, t);
+      const instruction = tr(`do_${flow.movement.key}`);
+      if (bad) this.mobileMessage(tr(sample.reason), instruction, { color: C.yellow, y: 1142 });
+      else if (flow.wrongDir) this.mobileMessage(tr("wrong_dir"), instruction,
+        { color: C.white, y: 1142 });
+      else if (flow.message === "msg_again") this.mobileMessage(instruction, tr("msg_again"),
+        { subColor: C.yellow, y: 1142 });
+      else if (flow.reminder) this.mobileMessage(instruction, tr("remind"),
+        { subColor: C.yellow, y: 1142 });
+      else this.mobileMessage(instruction, hint ? tr(hint) : tr("prep_sub"),
+        { subColor: hint ? C.yellow : C.light, y: 1142 });
+    } else if (flow.phase === "measure" && flow.movement) {
+      this.drawArrow(flow.movement.key, t);
+      const rec = flow.recorder, hold = rec?.holdTime(t) ?? 0;
+      const max = rec?.liveMax;
+      this.drawMobileGauge(max === null || max === undefined ? "--" : `${Math.max(0, max).toFixed(0)}°`,
+        C.white, hold / 1.5, tr("max"));
+      if (rec?.trunkNow > 10) this.mobileMessage(tr("keep_shoulders"), null,
+        { color: C.red, size: 34, y: 1180 });
+      else if (rec?.wrongDir) this.mobileMessage(tr("wrong_dir"), tr(`do_${flow.movement.key}`),
+        { color: C.white, y: 1180 });
+      else if (bad) this.mobileMessage(tr(sample.reason), null, { color: C.yellow, y: 1180 });
+      else if (hold >= 0.35) this.mobileMessage(tr("hold"), null, { color: C.green, y: 1180 });
+      else this.mobileMessage(tr("measuring"), hint ? tr(hint) : null,
+        { subColor: C.yellow, y: 1180 });
+    } else if (flow.phase === "return" && flow.movement) {
+      const last = flow.results.at(-1), noMotion = last?.key === flow.movement.key && last.no_motion;
+      if (noMotion) this.mobileMessage(tr("no_motion"), tr("no_motion_sub"),
+        { color: C.yellow, y: 1040 });
+      else {
+        const value = last?.key === flow.movement.key ? romOf(last) : null;
+        this.drawMobileGauge(value === null ? "--" : `${value.toFixed(0)}°`,
+          colorFor(value, flow.movement.ref), value === null ? null : 1, tr("max"));
+        this.mobileMessage(tr("return"), value === null ? tr("no_data") : null, { y: 1170 });
+      }
+    }
+    this.drawMobileDisclaimer();
+  }
+
+  renderResultMobile(flow, state) {
+    const c = this.ctx, tr = this.tr;
+    c.fillStyle = C.bg; c.fillRect(0, 0, 720, 1280);
+    this.buttons = [];
+    this.panel(0, 0, 720, 110, 0.78);
+    this.text(tr("result_title"), 18, 50, 30, C.white, "left", "middle", true);
+    const specs = [["history", tr("btn_history"), C.btn], ["home", tr("btn_home"), C.btn],
+      ["again", tr("btn_again"), C.go], ...(state.soundVisible ? [["sound", state.soundOn ? "♪" : "×", C.btn]] : []),
+      ["lang", tr("btn_lang"), C.btn]];
+    const widths = { history: 100, home: 100, again: 100, sound: 100, lang: 100 };
+    let right = 708;
+    for (const [id, label, fill] of specs.reverse()) {
+      const width = widths[id];
+      this.button(id, right - width, 4, width, 100, label, fill, 18);
+      right -= width + 6;
+    }
+
+    const resultMap = new Map(flow.results.map((r) => [r.key, r]));
+    MOVEMENTS.forEach((mv, i) => this.resultTile(resultMap.get(mv.key), mv,
+      12 + i % 2 * 356, 118 + Math.floor(i / 2) * 162, 340, 150));
+    c.fillStyle = C.cell; roundedRect(c, 12, 612, 696, 398, 14); c.fill();
+    this.text(tr("fb_title"), 32, 642, 25, C.white, "left", "middle", true);
+    const notes = resultNotes(flow.results, (key, params = {}) => tr(key, params));
+    const levels = { good: C.green, warn: C.yellow, info: C.blue };
+    let y = 672;
+    c.font = `20px "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif`;
+    for (const note of notes) {
+      const lines = wrapText(c, note.text, 640);
+      c.fillStyle = levels[note.level] || C.light;
+      c.beginPath(); c.arc(36, y + 10, 5, 0, Math.PI * 2); c.fill();
+      for (const line of lines) {
+        this.text(line, 54, y + 10, 20, C.light, "left", "middle");
+        y += 26;
+      }
+      y += 6;
+      if (y > 970) break;
+    }
+    const legend = [[C.green, tr("legend_ok")], [C.yellow, tr("legend_mid")], [C.red, tr("legend_low")]];
+    let legendY = 1030;
+    for (const [color, label] of legend) {
+      c.fillStyle = color; roundedRect(c, 22, legendY - 9, 18, 18, 4); c.fill();
+      this.text(label, 50, legendY, 18, C.light, "left", "middle");
+      legendY += 24;
+    }
+    this.text(tr("legend_ref"), 265, 1054, 17, C.light, "left", "middle");
+    this.drawMobileDisclaimer();
+  }
+
+  renderHistoryMobile(history) {
+    const c = this.ctx, tr = this.tr;
+    c.fillStyle = C.bg; c.fillRect(0, 0, 720, 1280);
+    this.buttons = [];
+    this.panel(0, 0, 720, 112, 0.78);
+    this.text(tr("history_title"), 22, 42, 27, C.white, "left", "middle", true);
+    this.text(tr("history_keys"), 22, 84, 19, C.light, "left", "middle");
+    if (!history.length) {
+      this.text(tr("history_empty"), 360, 640, 38, C.grey, "center", "middle");
+    } else {
+      history.slice(-5).reverse().forEach((session, row) => {
+        const y = 126 + row * 216;
+        this.panel(14, y, 692, 202, 1, C.cell, 14);
+        const date = new Date(session.started_at).toLocaleString(undefined,
+          { dateStyle: "short", timeStyle: "short" });
+        this.text(date, 30, y + 28, 20, C.light, "left", "middle");
+        session.results.slice(0, 6).forEach((result, i) => {
+          const value = romOf(result), mv = MOVEMENTS[i], col = i % 3, line = Math.floor(i / 3);
+          this.text(`${tr(`${mv.key}_s`)} ${value === null ? "--" : `${value.toFixed(0)}°`}`,
+            30 + col * 226, y + 82 + line * 54, 18,
+            value === null ? C.grey : colorFor(value, mv.ref), "left", "middle");
+        });
+      });
+    }
+    this.drawMobileDisclaimer();
+  }
+
   render(flow, state, t, history) {
-    if (state.screen === "history") this.renderHistory(history);
+    const mobile = this.canvas.height > this.canvas.width;
+    if (mobile && state.screen === "history") this.renderHistoryMobile(history);
+    else if (mobile && flow.phase === "result") this.renderResultMobile(flow, state);
+    else if (mobile) this.renderLiveMobile(flow, state, t);
+    else if (state.screen === "history") this.renderHistory(history);
     else if (flow.phase === "result") this.renderResult(flow, state);
     else this.renderLive(flow, state, t);
   }
