@@ -53,10 +53,13 @@ self.onmessage = async ({ data }) => {
   try {
     const timestamp = Math.max(data.timestamp, lastTimestamp + 1);
     lastTimestamp = timestamp;
+    const image = data.imageData
+      ? new ImageData(new Uint8ClampedArray(data.imageData.pixels), data.imageData.width, data.imageData.height)
+      : data.bitmap;
     let faceResult, poseResult;
     try {
-      faceResult = face.detectForVideo(data.bitmap, timestamp);
-      poseResult = pose.detectForVideo(data.bitmap, timestamp);
+      faceResult = face.detectForVideo(image, timestamp);
+      poseResult = pose.detectForVideo(image, timestamp);
     } catch (error) {
       if (delegate !== "GPU") throw error;
       face.close();
@@ -64,15 +67,15 @@ self.onmessage = async ({ data }) => {
       [face, pose] = await createLandmarkers("CPU");
       delegate = "CPU";
       self.postMessage({ type: "delegate", delegate });
-      faceResult = face.detectForVideo(data.bitmap, timestamp);
-      poseResult = pose.detectForVideo(data.bitmap, timestamp);
+      faceResult = face.detectForVideo(image, timestamp);
+      poseResult = pose.detectForVideo(image, timestamp);
     }
     const measurement = measurementFromLandmarks(faceResult.faceLandmarks, poseResult,
-      data.bitmap.width, data.bitmap.height);
+      image.width, image.height);
     self.postMessage({ type: "measurement", measurement, timestamp });
   } catch (error) {
     self.postMessage({ type: "error", message: error.message || "Vision processing failed." });
   } finally {
-    data.bitmap.close();
+    data.bitmap?.close();
   }
 };

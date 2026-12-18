@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Flow } from "./core.js";
+import { Flow, resultNotes } from "./core.js";
 import { Renderer } from "./renderer.js";
 
 globalThis.HTMLMediaElement = { HAVE_CURRENT_DATA: 2 };
@@ -51,4 +51,47 @@ test("arrowheads point in the requested direction for all six movements", () => 
     renderer.drawArrow(key, 0);
     assert.ok(actual[0] * x + actual[1] * y > 0, `${key} arrow points the wrong way`);
   }
+});
+
+test("English result notes wrap at word boundaries and stay inside their panel", () => {
+  const { renderer, calls } = createRenderer(1280, 720);
+  const results = [
+    { key: "flexion", rom: 30 },
+    { key: "extension", rom: 40 },
+    { key: "tilt_left", rom: 35 },
+    { key: "tilt_right", rom: 36 },
+    { key: "rot_left", rom: 53, compensation: true, rom_head: 61, max_trunk: 13 },
+    { key: "rot_right", rom: 37, compensation: true, rom_head: 51, max_trunk: 18 },
+  ];
+  const names = {
+    flexion: "Flexion", extension: "extension", tilt_left: "left tilt", tilt_right: "right tilt",
+    rot_left: "left rotation", rot_right: "right rotation",
+  };
+  const translate = (key, params = {}) => {
+    if (key.endsWith("_n")) return names[key.slice(0, -2)] || key;
+    if (key === "list_sep") return ", ";
+    if (key === "fb_limited") return `${params.names}: below the common adult reference (a little lower is common with age).`;
+    if (key === "fb_asym") return `${params.lo} (${params.vlo}°) is ${params.d}° less than ${params.hi} (${params.vhi}°): a large left-right difference.`;
+    if (key === "fb_comp") return `Your shoulders moved during ${params.names}: try to move only the neck (already corrected).`;
+    if (key === "fb_advice_pro") return "Some movements are clearly smaller: a doctor or physiotherapist can check this. Never force a stretch.";
+    return key;
+  };
+  const expectedNotes = resultNotes(results, translate);
+  renderer.tr = translate;
+  renderer.renderResult({ results }, { screen: "live", soundVisible: false, soundOn: true });
+
+  const noteCalls = calls.filter(([name, , x, y]) =>
+    name === "fillText" && x === 862 && y >= 172 && y < 588);
+  const lines = noteCalls.map(([, text]) => text);
+  for (const note of expectedNotes) {
+    let rendered = "";
+    while (rendered.length < note.text.length) {
+      const line = lines.shift();
+      assert.ok(line, `missing result-note text for: ${note.text}`);
+      rendered = rendered ? `${rendered} ${line}` : line;
+    }
+    assert.equal(rendered, note.text);
+  }
+  assert.equal(lines.length, 0);
+  assert.ok(noteCalls.every(([, , , y]) => y < 588));
 });

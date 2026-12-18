@@ -43,6 +43,9 @@ let renderer;
 let worker;
 let cameraStream;
 let inferenceBusy = false;
+let frameCaptureMode = "bitmap";
+let fallbackCanvas;
+let fallbackCanvasContext;
 let lastSpeech = "";
 let voiceAudioContext;
 let activeVoiceSource;
@@ -200,6 +203,11 @@ function nowSeconds() {
   return performance.now() / 1000;
 }
 
+function useVideoFrameCallback() {
+  return "requestVideoFrameCallback" in camera
+    && !window.matchMedia("(pointer: coarse)").matches;
+}
+
 function handleCommand(command) {
   const now = nowSeconds();
   switch (command) {
@@ -290,19 +298,46 @@ async function submitFrame() {
   if (camera.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && state.ready && !inferenceBusy && worker) {
     inferenceBusy = true;
     try {
-      const bitmap = await createImageBitmap(camera);
-      worker.postMessage({
-        type: "frame",
-        bitmap,
-        timestamp: camera.currentTime * 1000,
-      }, [bitmap]);
+      let bitmap;
+      if (frameCaptureMode === "bitmap" && window.createImageBitmap) {
+        try {
+          bitmap = await window.createImageBitmap(camera);
+        } catch (error) {
+          frameCaptureMode = "imageData";
+          console.warn("VideoFrame bitmap capture failed; switching to canvas pixels:", error);
+        }
+      } else {
+        frameCaptureMode = "imageData";
+      }
+      const timestamp = camera.currentTime * 1000;
+      if (bitmap) {
+        worker.postMessage({ type: "frame", bitmap, timestamp }, [bitmap]);
+      } else {
+        const width = camera.videoWidth, height = camera.videoHeight;
+        fallbackCanvas ||= document.createElement("canvas");
+        fallbackCanvasContext ||= fallbackCanvas.getContext("2d", { willReadFrequently: true });
+        if (!width || !height || !fallbackCanvasContext) {
+          throw new Error("Could not create a canvas frame from the camera.");
+        }
+        if (fallbackCanvas.width !== width || fallbackCanvas.height !== height) {
+          fallbackCanvas.width = width;
+          fallbackCanvas.height = height;
+        }
+        fallbackCanvasContext.drawImage(camera, 0, 0, width, height);
+        const pixels = fallbackCanvasContext.getImageData(0, 0, width, height);
+        worker.postMessage({
+          type: "frame",
+          imageData: { width, height, pixels: pixels.data.buffer },
+          timestamp,
+        }, [pixels.data.buffer]);
+      }
     } catch (error) {
       inferenceBusy = false;
       console.error("Could not read camera frame:", error);
       showError(tr("camera_frame_error"));
     }
   }
-  if (cameraStream && worker && "requestVideoFrameCallback" in camera) {
+  if (cameraStream && worker && useVideoFrameCallback()) {
     cameraCallback = camera.requestVideoFrameCallback(submitFrame);
   }
 }
@@ -363,7 +398,7 @@ async function enableCamera() {
       }
     });
     worker.postMessage({ type: "init" });
-    if ("requestVideoFrameCallback" in camera) cameraCallback = camera.requestVideoFrameCallback(submitFrame);
+    if (useVideoFrameCallback()) cameraCallback = camera.requestVideoFrameCallback(submitFrame);
     else {
       const fallback = () => {
         if (!inferenceBusy && camera.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {

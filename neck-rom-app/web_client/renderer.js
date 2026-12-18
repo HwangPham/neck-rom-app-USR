@@ -390,15 +390,32 @@ export class Renderer {
     this.text(tr("fb_title"), 838, 130, 32, C.white, "left", "middle", true);
     const notes = resultNotes(flow.results, (key, params = {}) => tr(key, params));
     const levels = { good: C.green, warn: C.yellow, info: C.blue };
-    let y = 172;
-    for (const note of notes) {
-      c.fillStyle = levels[note.level] || C.light; c.beginPath(); c.arc(842, y + 12, 6, 0, Math.PI * 2); c.fill();
-      c.fillStyle = C.light; c.font = `24px "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif`;
-      const lines = wrapText(c, note.text, 380);
-      for (const line of lines) { this.text(line, 862, y + 12, 23, C.light, "left", "middle"); y += 33; }
-      y += 12;
-      if (y > 572) break;
+    const noteTop = 172, noteBottom = 588, noteWidth = 380;
+    let noteSize = 23, noteLines, noteLineHeight, noteGap;
+    for (; noteSize >= 17; noteSize--) {
+      c.font = `${noteSize}px "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif`;
+      noteLines = notes.map((note) => wrapText(c, note.text, noteWidth));
+      noteLineHeight = Math.ceil(noteSize * 1.35);
+      noteGap = Math.max(5, Math.round(noteSize * 0.35));
+      const requiredHeight = noteLines.reduce((height, lines) =>
+        height + lines.length * noteLineHeight + noteGap, 0);
+      if (requiredHeight <= noteBottom - noteTop) break;
     }
+    c.save();
+    c.beginPath(); c.rect(814, 96, 442, 508); c.clip();
+    let y = noteTop;
+    for (const [i, note] of notes.entries()) {
+      const lines = noteLines[i];
+      if (y + lines.length * noteLineHeight > noteBottom) break;
+      c.fillStyle = levels[note.level] || C.light;
+      c.beginPath(); c.arc(842, y + noteSize / 2, 6, 0, Math.PI * 2); c.fill();
+      lines.forEach((line) => {
+        this.text(line, 862, y + noteLineHeight / 2, noteSize, C.light, "left", "middle");
+        y += noteLineHeight;
+      });
+      y += noteGap;
+    }
+    c.restore();
     const legend = [[C.green, tr("legend_ok")], [C.yellow, tr("legend_mid")], [C.red, tr("legend_low")]];
     let x = 24;
     for (const [color, label] of legend) {
@@ -598,13 +615,19 @@ export class Renderer {
 function wrapText(ctx, text, maxWidth) {
   const lines = [];
   let line = "";
-  for (const char of text) {
+  for (const char of String(text)) {
     if (line && ctx.measureText(line + char).width > maxWidth) {
-      lines.push(line);
-      line = "";
+      const space = line.lastIndexOf(" ");
+      if (space > 0) {
+        lines.push(line.slice(0, space));
+        line = line.slice(space + 1).trimStart();
+      } else {
+        lines.push(line);
+        line = "";
+      }
     }
     line += char;
   }
-  if (line) lines.push(line);
+  if (line.trim()) lines.push(line.trimEnd());
   return lines;
 }
