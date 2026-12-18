@@ -208,6 +208,10 @@ function useVideoFrameCallback() {
     && !window.matchMedia("(pointer: coarse)").matches;
 }
 
+function isTouchDevice() {
+  return window.matchMedia("(pointer: coarse)").matches;
+}
+
 function handleCommand(command) {
   const now = nowSeconds();
   switch (command) {
@@ -299,7 +303,7 @@ async function submitFrame() {
     inferenceBusy = true;
     try {
       let bitmap;
-      if (frameCaptureMode === "bitmap" && window.createImageBitmap) {
+      if (frameCaptureMode === "bitmap" && !isTouchDevice() && window.createImageBitmap) {
         try {
           bitmap = await window.createImageBitmap(camera);
         } catch (error) {
@@ -397,7 +401,7 @@ async function enableCamera() {
         cameraButton.textContent = tr("camera_retry");
       }
     });
-    worker.postMessage({ type: "init" });
+    worker.postMessage({ type: "init", preferCpu: isTouchDevice() });
     if (useVideoFrameCallback()) cameraCallback = camera.requestVideoFrameCallback(submitFrame);
     else {
       const fallback = () => {

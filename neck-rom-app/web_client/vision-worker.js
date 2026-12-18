@@ -32,12 +32,22 @@ async function createLandmarkers(delegate) {
 self.onmessage = async ({ data }) => {
   if (data.type === "init") {
     try {
-      try {
-        [face, pose] = await createLandmarkers("GPU");
-        delegate = "GPU";
-      } catch {
-        [face, pose] = await createLandmarkers("CPU");
-        delegate = "CPU";
+      if (data.preferCpu) {
+        try {
+          [face, pose] = await createLandmarkers("CPU");
+          delegate = "CPU";
+        } catch {
+          [face, pose] = await createLandmarkers("GPU");
+          delegate = "GPU";
+        }
+      } else {
+        try {
+          [face, pose] = await createLandmarkers("GPU");
+          delegate = "GPU";
+        } catch {
+          [face, pose] = await createLandmarkers("CPU");
+          delegate = "CPU";
+        }
       }
       self.postMessage({ type: "ready", delegate });
     } catch (error) {
