@@ -5,6 +5,7 @@ let face;
 let pose;
 let delegate;
 let lastTimestamp = -1;
+let faceConfidence = 0.3;
 
 async function createLandmarkers(delegate) {
   const files = await FilesetResolver.forVisionTasks("/static/dist/wasm");
@@ -12,9 +13,9 @@ async function createLandmarkers(delegate) {
     baseOptions: { modelAssetPath: "/models/face_landmarker.task", delegate },
     runningMode: "VIDEO",
     numFaces: 1,
-    minFaceDetectionConfidence: 0.3,
-    minFacePresenceConfidence: 0.3,
-    minTrackingConfidence: 0.3,
+    minFaceDetectionConfidence: faceConfidence,
+    minFacePresenceConfidence: faceConfidence,
+    minTrackingConfidence: faceConfidence,
   });
   try {
     const poseTask = await PoseLandmarker.createFromOptions(files, {
@@ -32,6 +33,7 @@ async function createLandmarkers(delegate) {
 self.onmessage = async ({ data }) => {
   if (data.type === "init") {
     try {
+      faceConfidence = data.preferCpu ? 0.2 : 0.3;
       if (data.preferCpu) {
         try {
           [face, pose] = await createLandmarkers("CPU");

@@ -14,7 +14,7 @@ const RETURNED_FRAC = 0.5, FALSE_START_DEG = 12, T_MEASURE_MAX = 12;
 const NEUTRAL_DEG = 8, T_NEUTRAL_HOLD = 0.4, T_RETURN_MIN = 1.5;
 const T_RETURN_MAX = 6, COMP_THRESHOLD_DEG = 10, COMP_MIN_FRAMES = 5;
 const TRUNK_DEADBAND_DEG = 8, TRUNK_MAX_FRAC = 0.5, WIDTH_TOL = 0.02;
-const JUMP_REJECT_DEG = 35, CALIB_MAX_STD_DEG = 3, MIN_VALID_FRAMES = 8;
+const JUMP_REJECT_DEG = 35, CALIB_MAX_STD_DEG = 3, MIN_CALIBRATION_FRAMES = 4, MIN_VALID_FRAMES = 8;
 
 const rad = (d) => d * Math.PI / 180;
 const deg = (r) => r * 180 / Math.PI;
@@ -252,7 +252,10 @@ export class Flow {
   }
   get movement() { return MOVEMENTS[this.idx] ?? null; }
   elapsed(t) { return t - this.tPhase; }
-  duration() { return { calib_prep: 3, calib: 2 }[this.phase] ?? null; }
+  duration() {
+    if (this.phase === "calib") return this.calibR.length >= MIN_CALIBRATION_FRAMES ? 2 : 5;
+    return { calib_prep: 3 }[this.phase] ?? null;
+  }
   directional(s) {
     return this.movement && s?.valid ? this.movement.sign * s.head[this.movement.axis] : null;
   }
@@ -285,7 +288,9 @@ export class Flow {
         this.calibR.push(m.R); this.calibAbs.push(anglesFromMatrix(m.R));
         if (m.trunk) { this.calibTrunk.push(m.trunk); if (m.shoulderW) this.calibWidth.push(m.shoulderW); }
       }
-      if (el >= 2) this.finishCalibration(t);
+      if ((el >= 2 && this.calibR.length >= MIN_CALIBRATION_FRAMES) || el >= 5) {
+        this.finishCalibration(t);
+      }
     } else if (ph === "prep") this.updatePrep(s, t, el);
     else if (ph === "measure") this.updateMeasure(s, t);
     else if (ph === "return") this.updateReturn(s, t, el);
@@ -338,7 +343,7 @@ export class Flow {
     if ((el >= T_RETURN_MIN && back) || el >= T_RETURN_MAX) this.advance(t);
   }
   finishCalibration(t) {
-    if (this.calibR.length < MIN_VALID_FRAMES) {
+    if (this.calibR.length < MIN_CALIBRATION_FRAMES) {
       this.message = "msg_calib_noface"; this.startCalibration(t); return;
     }
     const std = Math.max(...[0, 1, 2].map((i) => {

@@ -73,6 +73,18 @@ test("client flow calibrates and completes a manually started movement", () => {
   }
 });
 
+test("calibration waits for four valid frames from a slower camera", () => {
+  const flow = new Flow();
+  const neutral = measurement(matrixFromAngles(0, 0, 0));
+  flow.start(0);
+  flow.update(neutral, 3);
+  for (const t of [3.2, 4.1, 5.1]) flow.update(neutral, t);
+  assert.equal(flow.phase, "calib");
+  flow.update(neutral, 5.6);
+
+  assert.equal(flow.phase, "prep");
+});
+
 test("result comments distinguish missing measurements from limited motion", () => {
   const results = MOVEMENTS.slice(0, 5).map((movement) => ({
     key: movement.key, rom: movement.ref * 0.9, compensation: false,
