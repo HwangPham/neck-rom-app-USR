@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh">
+<html lang="zh-Hant-TW">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,14 +10,14 @@
 <body>
   <main class="app-shell">
     <div class="screen-frame">
-      <canvas id="screen" width="1280" height="720" aria-label="Neck mobility measurement screen"></canvas>
+      <canvas id="screen" width="1280" height="720" aria-label="頸部活動度檢測畫面"></canvas>
       <div id="camera-overlay" class="camera-overlay">
-        <button id="camera-button" type="button">開啟攝影機 / Enable camera</button>
+        <button id="camera-button" type="button">開啟攝影機</button>
       </div>
     </div>
     <p id="camera-error" role="alert" hidden></p>
     <p class="privacy-note">
-      攝影機影像只在本機即時測量，不會上傳或儲存；檢測結果只暫存在目前頁面。
+      攝影機影像僅在本機即時處理，不會上傳或儲存；檢測結果僅暫存於目前頁面。
     </p>
     <video id="camera" autoplay playsinline muted></video>
   </main>

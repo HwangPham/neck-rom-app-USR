@@ -9,7 +9,35 @@ const cameraButton = document.getElementById("camera-button");
 const cameraError = document.getElementById("camera-error");
 
 const state = { lang: "zh", soundOn: true, soundVisible: true, screen: "live", ready: false };
-let strings = {};
+const initialStrings = {
+  zh: {
+    canvas_label: "頸部活動度檢測畫面",
+    camera_start: "開啟攝影機",
+    camera_loading: "正在載入影像辨識模型……",
+    camera_retry: "重新載入模型",
+    camera_https_error: "攝影機功能需要 HTTPS 安全連線，請使用支援的瀏覽器。",
+    camera_config_error: "無法載入應用程式設定（HTTP {status}）。",
+    camera_permission_error: "無法使用攝影機，請允許瀏覽器存取攝影機後重試。",
+    camera_not_found_error: "找不到可用的攝影機，請確認裝置已連接。",
+    camera_start_error: "無法啟動攝影機，請確認裝置與權限設定後重試。",
+    camera_frame_error: "無法讀取攝影機畫面，請重新載入頁面後再試。",
+    camera_vision_error: "影像辨識發生錯誤，請重新載入頁面後再試。",
+  },
+  en: {
+    canvas_label: "Neck mobility measurement screen",
+    camera_start: "Enable camera",
+    camera_loading: "Loading vision models...",
+    camera_retry: "Retry model loading",
+    camera_https_error: "Camera access requires HTTPS and a supported browser.",
+    camera_config_error: "Could not load app settings (HTTP {status}).",
+    camera_permission_error: "Camera access was denied. Allow camera access in your browser and try again.",
+    camera_not_found_error: "No camera was found. Check that a camera is connected.",
+    camera_start_error: "Could not start the camera. Check the device and permissions, then try again.",
+    camera_frame_error: "Could not read the camera frame. Reload the page and try again.",
+    camera_vision_error: "Vision processing failed. Reload the page and try again.",
+  },
+};
+let strings = initialStrings;
 let flow = new Flow();
 let renderer;
 let worker;
@@ -126,8 +154,10 @@ function handleCommand(command) {
       break;
     case "lang":
       state.lang = state.lang === "zh" ? "en" : "zh";
-      document.documentElement.lang = state.lang;
-      cameraButton.textContent = state.lang === "zh" ? "開啟攝影機 / Enable camera" : "Enable camera / 開啟攝影機";
+      document.documentElement.lang = state.lang === "zh" ? "zh-Hant-TW" : "en-US";
+      document.title = tr("app_title");
+      canvas.setAttribute("aria-label", tr("canvas_label"));
+      cameraButton.textContent = tr("camera_start");
       break;
     case "sound":
       state.soundOn = !state.soundOn;
@@ -157,12 +187,13 @@ function onWorkerMessage({ data }) {
   }
   if (data.type === "error") {
     inferenceBusy = false;
-    showError(data.message);
+    console.error("Vision worker error:", data.message);
+    showError(tr("camera_vision_error"));
     if (!state.ready) {
       worker?.terminate();
       worker = null;
       cameraButton.disabled = false;
-      cameraButton.textContent = state.lang === "zh" ? "重試載入模型 / Retry models" : "Retry model loading / 重試";
+      cameraButton.textContent = tr("camera_retry");
       overlay.hidden = false;
     }
     return;
@@ -188,7 +219,8 @@ async function submitFrame() {
       }, [bitmap]);
     } catch (error) {
       inferenceBusy = false;
-      showError(`Could not read the camera frame: ${error.message}`);
+      console.error("Could not read camera frame:", error);
+      showError(tr("camera_frame_error"));
     }
   }
   if (cameraStream && worker && "requestVideoFrameCallback" in camera) {
@@ -209,7 +241,9 @@ async function enableCamera() {
     syncCanvasLayout();
     const portraitMobile = window.matchMedia("(max-width: 700px) and (orientation: portrait)").matches;
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error("Camera access requires HTTPS and a supported browser.");
+      const error = new Error("Camera access requires HTTPS and a supported browser.");
+      error.userMessage = tr("camera_https_error");
+      throw error;
     }
     const [configResponse] = await Promise.all([
       fetch("/api/config"),
@@ -223,22 +257,30 @@ async function enableCamera() {
         camera.srcObject = stream;
       }),
     ]);
-    if (!configResponse.ok) throw new Error(`Could not load app settings (${configResponse.status}).`);
+    if (!configResponse.ok) {
+      const error = new Error(`Could not load app settings (HTTP ${configResponse.status}).`);
+      error.userMessage = tr("camera_config_error", { status: configResponse.status });
+      throw error;
+    }
     const config = await configResponse.json();
-    strings = config.translations;
+    strings = {
+      zh: { ...initialStrings.zh, ...config.translations.zh },
+      en: { ...initialStrings.en, ...config.translations.en },
+    };
     await camera.play();
-    cameraButton.textContent = "Loading vision models...";
+    cameraButton.textContent = tr("camera_loading");
     renderer = new Renderer(canvas, camera, tr);
     draw();
     worker = new Worker(new URL("./vision-worker.js", import.meta.url));
     worker.addEventListener("message", onWorkerMessage);
     worker.addEventListener("error", (event) => {
-      showError(event.message || "Vision worker failed.");
+      console.error("Vision worker failed:", event.message);
+      showError(tr("camera_vision_error"));
       if (!state.ready) {
         worker.terminate();
         worker = null;
         cameraButton.disabled = false;
-        cameraButton.textContent = state.lang === "zh" ? "重試載入模型 / Retry models" : "Retry model loading / 重試";
+        cameraButton.textContent = tr("camera_retry");
       }
     });
     worker.postMessage({ type: "init" });
@@ -257,7 +299,17 @@ async function enableCamera() {
     cameraStream = null;
     camera.srcObject = null;
     cameraButton.disabled = false;
-    showError(error.message || "Could not start the camera.");
+    cameraButton.textContent = tr("camera_start");
+    console.error("Camera startup failed:", error);
+    if (error.userMessage) {
+      showError(error.userMessage);
+    } else if (["NotAllowedError", "PermissionDeniedError"].includes(error.name)) {
+      showError(tr("camera_permission_error"));
+    } else if (["NotFoundError", "DevicesNotFoundError"].includes(error.name)) {
+      showError(tr("camera_not_found_error"));
+    } else {
+      showError(tr("camera_start_error"));
+    }
   }
 }
 
@@ -306,7 +358,7 @@ function stopCamera() {
   cancelAnimationFrame(animationFrame);
   overlay.hidden = false;
   cameraButton.disabled = false;
-  cameraButton.textContent = state.lang === "zh" ? "開啟攝影機 / Enable camera" : "Enable camera / 開啟攝影機";
+  cameraButton.textContent = tr("camera_start");
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 }
 

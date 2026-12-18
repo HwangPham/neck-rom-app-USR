@@ -7,7 +7,18 @@ Microsoft JhengHei has no "≥" / "✓" glyphs, so they are not used.
 STRINGS = {
     "zh": {
         "app_title": "頸部活動度自我檢測",
+        "canvas_label": "頸部活動度檢測畫面",
         "disclaimer": "本系統僅供頸部活動度自我追蹤參考，非醫療診斷設備。如有疼痛請立即停止。",
+        "camera_start": "開啟攝影機",
+        "camera_loading": "正在載入影像辨識模型……",
+        "camera_retry": "重新載入模型",
+        "camera_https_error": "攝影機功能需要 HTTPS 安全連線，請使用支援的瀏覽器。",
+        "camera_config_error": "無法載入應用程式設定（HTTP {status}）。",
+        "camera_permission_error": "無法使用攝影機，請允許瀏覽器存取攝影機後重試。",
+        "camera_not_found_error": "找不到可用的攝影機，請確認裝置已連接。",
+        "camera_start_error": "無法啟動攝影機，請確認裝置與權限設定後重試。",
+        "camera_frame_error": "無法讀取攝影機畫面，請重新載入頁面後再試。",
+        "camera_vision_error": "影像辨識發生錯誤，請重新載入頁面後再試。",
         # home
         "home_hint": "請坐好，讓臉和雙肩都在畫面中",
         "home_sub": "準備好就按「開始」",
@@ -117,7 +128,18 @@ STRINGS = {
     },
     "en": {
         "app_title": "Webcam Neck Mobility Check",
+        "canvas_label": "Neck mobility measurement screen",
         "disclaimer": "For self-monitoring of neck mobility only. NOT a diagnostic device. Stop if it hurts.",
+        "camera_start": "Enable camera",
+        "camera_loading": "Loading vision models...",
+        "camera_retry": "Retry model loading",
+        "camera_https_error": "Camera access requires HTTPS and a supported browser.",
+        "camera_config_error": "Could not load app settings (HTTP {status}).",
+        "camera_permission_error": "Camera access was denied. Allow camera access in your browser and try again.",
+        "camera_not_found_error": "No camera was found. Check that a camera is connected.",
+        "camera_start_error": "Could not start the camera. Check the device and permissions, then try again.",
+        "camera_frame_error": "Could not read the camera frame. Reload the page and try again.",
+        "camera_vision_error": "Vision processing failed. Reload the page and try again.",
         # home
         "home_hint": "Sit so your face and both shoulders are in view",
         "home_sub": "Press Start when you are ready",

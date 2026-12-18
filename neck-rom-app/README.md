@@ -25,7 +25,7 @@ macOS: the first time you run it, grant Camera permission to Terminal / VS Code 
 ## 2. Running
 
 ```bash
-python run.py                              # webcam 0, Traditional Chinese UI
+python run.py                              # webcam 0, Traditional Chinese (Taiwan) UI
 python run.py --user grandma               # one name per older adult -> data/grandma/
 python run.py --camera 1                   # another webcam
 python run.py --lang en                    # English UI
@@ -62,7 +62,7 @@ Every screen has **one main message** in a panel at the bottom (≥ 52 px), with
 
 ### Voice guidance and beeps
 
-During a 60–80° head rotation an older adult cannot see the screen, so the app **says** every step in the current UI language (Chinese by default, English after L): the calibration instruction (and why it restarts), each movement's instruction, 「準備好了嗎？」 + the instruction again after 10 s without movement, 「方向相反喔」, 「請保持肩膀不動」, 「請再做一次」 after a false start, 「很好！請慢慢回到正中」 and 「檢測完成」. Two short beeps mark **measuring has started** (rising, C5→E5) and **done, come back** (E5→A5) — the person knows when to stop holding without looking. The beeps stay at or below 1 kHz, because age-related hearing loss affects high pitches first.
+During a 60–80° head rotation an older adult cannot see the screen, so the app **says** every step in the current UI language (Traditional Chinese for Taiwan by default, English after L): the calibration instruction (and why it restarts), each movement's instruction, 「準備好了嗎？」 + the instruction again after 10 s without movement, 「方向相反喔」, 「請保持肩膀不動」, 「請再做一次」 after a false start, 「很好！請慢慢回到正中」 and 「檢測完成」. Two short beeps mark **measuring has started** (rising, C5→E5) and **done, come back** (E5→A5) — the person knows when to stop holding without looking. The beeps stay at or below 1 kHz, because age-related hearing loss affects high pitches first.
 
 - The decision *when* to speak is in `neck_rom/audio.py` (`VoiceCues`, tested in `tests/test_audio.py`); a new step cuts an outdated sentence, but "well done" is allowed to finish before the next instruction, and a beep is never cut. A warning is repeated at most every 5 s.
 - The demo laptop only **plays WAV files** from `assets/voice/zh/` and `assets/voice/en/` (Windows: the standard-library `winsound`; macOS `afplay`; Linux `paplay`/`aplay`). No internet, no text-to-speech and **no permission** are needed: Windows / macOS only ask for camera and microphone access, never for the speakers.

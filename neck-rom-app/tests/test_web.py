@@ -16,6 +16,17 @@ def test_config_serves_both_languages():
     assert {"zh", "en"} <= config.json["translations"].keys()
     assert config.json["translations"]["zh"]["app_title"]
     assert config.json["translations"]["en"]["app_title"]
+    assert config.json["translations"]["zh"]["camera_start"] == "開啟攝影機"
+
+
+def test_home_page_defaults_to_taiwan_traditional_chinese():
+    page = web_app.app.test_client().get("/")
+
+    assert page.status_code == 200
+    assert b'<html lang="zh-Hant-TW">' in page.data
+    assert "頸部活動度檢測畫面".encode() in page.data
+    assert "開啟攝影機</button>".encode() in page.data
+    assert b"Enable camera" not in page.data
 
 
 def test_model_route_is_whitelisted_and_cacheable(tmp_path, monkeypatch):

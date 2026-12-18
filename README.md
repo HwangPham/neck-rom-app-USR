@@ -8,6 +8,8 @@ app_port: 7860
 
 **頸部活動度自我檢測**：本程式只使用一般筆電的網路攝影機，透過 MediaPipe 臉部與姿勢偵測估算頭部角度，引導長者完成六個頸部動作（前屈、後仰、左右側彎、左右轉），並測量頸椎活動度（CROM）。系統同時偵測肩膀，若長者以轉動身體來代償，會即時提醒「請保持肩膀不動」，並在結果中分別顯示校正前與校正後的角度。
 
+> 網頁介面預設使用台灣繁體中文，可按「EN」切換英文。
+
 > ⚠️ **非醫療診斷設備 / Not a medical diagnostic device.** For self-monitoring of neck mobility only. Stop immediately if it hurts.
 
 This program uses an ordinary laptop webcam to measure cervical range of motion (CROM). It estimates head pose with MediaPipe, guides the user through six neck movements (flexion, extension, left/right lateral flexion, left/right rotation) and reports the maximum angle of each one. It also tracks the shoulders. If the user turns their trunk to compensate (common in older adults with a stiff neck), the program warns them in real time ("請保持肩膀不動") and reports both the uncorrected and the trunk-corrected neck angle.
