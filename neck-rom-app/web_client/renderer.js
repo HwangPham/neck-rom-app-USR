@@ -179,7 +179,7 @@ export class Renderer {
   }
 
   mobileMessage(main, sub = null, options = {}) {
-    const c = this.ctx, maxWidth = 664, mainSize = options.size ?? 37, subSize = 27;
+    const c = this.ctx, maxWidth = 664, mainSize = options.size ?? 37, subSize = 30;
     c.font = `700 ${mainSize}px "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif`;
     const mainLines = wrapText(c, main, maxWidth);
     c.font = `${subSize}px "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif`;
@@ -198,9 +198,9 @@ export class Renderer {
   drawMobileDisclaimer() {
     const c = this.ctx, text = this.tr("disclaimer");
     this.panel(0, 1236, 720, 44, 0.9);
-    c.font = `15px "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif`;
+    c.font = `17px "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif`;
     const lines = wrapText(c, text, 688).slice(0, 2);
-    lines.forEach((line, i) => this.text(line, 360, 1248 + i * 17, 15, C.yellow, "center", "middle"));
+    lines.forEach((line, i) => this.text(line, 360, 1247 + i * 18, 17, C.yellow, "center", "middle"));
   }
 
   drawMobileGauge(value, color, progress = null, caption = null) {
@@ -463,13 +463,13 @@ export class Renderer {
 
     if (flow.phase === "home") {
       const face = this.measurement?.faceFound, shoulders = !!this.measurement?.trunk;
-      this.panel(22, 858, 326, 46, 0.68, C.black, 20);
-      this.text(`${face ? "●" : "○"} ${tr("chip_face")}`, 42, 881, 22,
+      this.panel(22, 846, 326, 46, 0.68, C.black, 20);
+      this.text(`${face ? "●" : "○"} ${tr("chip_face")}`, 42, 869, 22,
         face ? C.green : C.grey, "left", "middle");
-      this.panel(364, 858, 326, 46, 0.68, C.black, 20);
-      this.text(`${shoulders ? "●" : "○"} ${tr("chip_shoulders")}`, 384, 881, 22,
+      this.panel(364, 846, 326, 46, 0.68, C.black, 20);
+      this.text(`${shoulders ? "●" : "○"} ${tr("chip_shoulders")}`, 384, 869, 22,
         shoulders ? C.green : C.grey, "left", "middle");
-      this.mobileMessage(tr("home_hint"), tr("home_sub"), { y: 936 });
+      this.mobileMessage(tr("home_hint"), null, { y: 946, size: 30 });
       this.button("start", 40, 984, 640, 100, tr("btn_start"), C.go, 42);
       this.button("history", 40, 1092, 640, 100, tr("btn_history"), C.btn, 28);
     } else if (flow.phase === "calib_prep") {

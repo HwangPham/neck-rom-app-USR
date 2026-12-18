@@ -7,9 +7,11 @@ globalThis.HTMLMediaElement = { HAVE_CURRENT_DATA: 2 };
 
 function createRenderer(width, height) {
   const calls = [];
-  const context = new Proxy({
+  const contextState = {
     measureText: (text) => ({ width: String(text).length * 12 }),
-  }, {
+  };
+  contextState.fillText = (...args) => calls.push(["fillText", ...args, contextState.font]);
+  const context = new Proxy(contextState, {
     get(target, key) {
       if (key in target) return target[key];
       return (...args) => calls.push([key, ...args]);
@@ -32,6 +34,41 @@ test("portrait rendering keeps the original arrow schematic and touch controls",
   assert.ok(renderer.buttons.every(({ w, h }) => w >= 100 && h >= 100));
   assert.ok(calls.some(([name]) => name === "arc"));
   assert.ok(!calls.some(([name]) => name === "ellipse" || name === "bezierCurveTo"));
+});
+
+test("English mobile home text stays between the status chips and action buttons", () => {
+  const { renderer, calls } = createRenderer(720, 1280);
+  const strings = {
+    app_title: "Webcam Neck Mobility Check",
+    chip_face: "Face",
+    chip_shoulders: "Shoulders",
+    home_hint: "Sit so your face and both shoulders are in view",
+    home_sub: "Press Start when you are ready",
+    btn_lang: "中文",
+    btn_start: "Start",
+    btn_history: "History",
+    disclaimer: "For self-monitoring only.",
+  };
+  renderer.tr = (key) => strings[key] || key;
+  renderer.renderLiveMobile(new Flow(), { soundVisible: true, soundOn: true }, 0);
+
+  const homeLines = calls.filter(([name, text, x, y]) =>
+    name === "fillText" && x === 360 && y > 892 && y < 984);
+  assert.equal(homeLines.map(([, text]) => text).join(" "), strings.home_hint);
+  assert.ok(homeLines.every(([, , , y]) => y > 892 && y < 984));
+});
+
+test("mobile message subtext uses the larger font size", () => {
+  const { renderer, calls } = createRenderer(720, 1280);
+  renderer.mobileMessage("Main instruction", "Yellow hint", { subColor: "#ffd700" });
+
+  const subtext = calls.find(([name, text]) => name === "fillText" && text === "Yellow hint");
+  assert.match(subtext[5], /30px/);
+
+  renderer.tr = () => "Mobile safety notice";
+  renderer.drawMobileDisclaimer();
+  const footer = calls.find(([name, text]) => name === "fillText" && text === "Mobile safety notice");
+  assert.match(footer[5], /17px/);
 });
 
 test("arrowheads point in the requested direction for all six movements", () => {
