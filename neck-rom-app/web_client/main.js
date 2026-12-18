@@ -44,6 +44,10 @@ let worker;
 let cameraStream;
 let inferenceBusy = false;
 let lastSpeech = "";
+let voiceAudioContext;
+let activeVoiceSource;
+let voicePlaybackId = 0;
+const voiceBuffers = new Map();
 let animationFrame;
 let cameraCallback;
 let fallbackTimer;
@@ -91,19 +95,94 @@ function speechKey() {
   return "";
 }
 
+function getVoiceAudioContext() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return null;
+  voiceAudioContext ||= new AudioContextClass();
+  return voiceAudioContext;
+}
+
+function unlockVoiceAudio() {
+  if (!window.matchMedia("(pointer: coarse)").matches) return;
+  const context = getVoiceAudioContext();
+  if (context?.state === "suspended") {
+    context.resume().catch((error) => console.error("Could not unlock audio:", error));
+  }
+}
+
+function stopVoiceOutput() {
+  voicePlaybackId += 1;
+  if (activeVoiceSource) {
+    activeVoiceSource.stop();
+    activeVoiceSource.disconnect();
+    activeVoiceSource = null;
+  }
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
+async function loadVoiceBuffer(key, lang, context) {
+  const url = `/audio/${lang}/${key}.wav`;
+  if (!voiceBuffers.has(url)) {
+    const request = fetch(url).then(async (response) => {
+      if (!response.ok) throw new Error(`Could not load voice audio (HTTP ${response.status}).`);
+      return context.decodeAudioData(await response.arrayBuffer());
+    });
+    voiceBuffers.set(url, request);
+    request.catch(() => voiceBuffers.delete(url));
+  }
+  return voiceBuffers.get(url);
+}
+
+function speakWithSynthesis(text) {
+  if (!("speechSynthesis" in window)) {
+    console.error("Speech synthesis is not supported by this browser.");
+    return;
+  }
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = state.lang === "zh" ? "zh-TW" : "en-US";
+  utterance.rate = 0.9;
+  window.speechSynthesis.speak(utterance);
+}
+
+async function playRecordedVoice(key, lang, playbackId) {
+  const context = getVoiceAudioContext();
+  if (!context) {
+    speakWithSynthesis(tr(key));
+    return;
+  }
+  try {
+    if (context.state === "suspended") await context.resume();
+    const buffer = await loadVoiceBuffer(key, lang, context);
+    if (playbackId !== voicePlaybackId || !state.soundOn) return;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.onended = () => {
+      if (activeVoiceSource === source) activeVoiceSource = null;
+    };
+    activeVoiceSource = source;
+    source.start();
+  } catch (error) {
+    console.error("Could not play recorded voice:", error);
+    if (playbackId === voicePlaybackId && state.soundOn) speakWithSynthesis(tr(key));
+  }
+}
+
 function speakIfNeeded() {
-  const text = state.soundOn ? tr(speechKey()) : "";
-  if (!("speechSynthesis" in window)) return;
-  if (!text) {
-    window.speechSynthesis.cancel();
+  const key = state.soundOn ? speechKey() : "";
+  if (!key) {
+    if (lastSpeech) stopVoiceOutput();
     lastSpeech = "";
-  } else if (text !== lastSpeech) {
-    lastSpeech = text;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = state.lang === "zh" ? "zh-TW" : "en-US";
-    utterance.rate = 0.9;
-    window.speechSynthesis.speak(utterance);
+  } else {
+    const signature = `${state.lang}:${key}`;
+    if (signature === lastSpeech) return;
+    lastSpeech = signature;
+    stopVoiceOutput();
+    if (window.matchMedia("(pointer: coarse)").matches) {
+      void playRecordedVoice(key, state.lang, voicePlaybackId);
+    } else {
+      speakWithSynthesis(tr(key));
+    }
   }
 }
 
@@ -359,8 +438,11 @@ function stopCamera() {
   overlay.hidden = false;
   cameraButton.disabled = false;
   cameraButton.textContent = tr("camera_start");
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  stopVoiceOutput();
+  lastSpeech = "";
 }
 
+canvas.addEventListener("pointerdown", unlockVoiceAudio, { passive: true });
+cameraButton.addEventListener("pointerdown", unlockVoiceAudio, { passive: true });
 cameraButton.addEventListener("click", enableCamera);
 window.addEventListener("pagehide", stopCamera);

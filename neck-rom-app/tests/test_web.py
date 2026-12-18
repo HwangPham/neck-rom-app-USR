@@ -41,6 +41,17 @@ def test_model_route_is_whitelisted_and_cacheable(tmp_path, monkeypatch):
     assert client.get("/models/unknown.task").status_code == 404
 
 
+def test_voice_route_serves_only_bundled_audio():
+    client = web_app.app.test_client()
+
+    response = client.get("/audio/zh/v_calib_prep.wav")
+    assert response.status_code == 200
+    assert response.data.startswith(b"RIFF")
+    assert "immutable" in response.headers["Cache-Control"]
+    assert client.get("/audio/fr/v_calib_prep.wav").status_code == 404
+    assert client.get("/audio/zh/not-a-voice.wav").status_code == 404
+
+
 def test_server_does_not_accept_per_frame_camera_uploads():
     response = web_app.app.test_client().post("/api/session/test/frame", data=b"frame")
     assert response.status_code == 404
